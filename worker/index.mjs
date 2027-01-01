@@ -51,6 +51,14 @@ const REF_RE = /^HS-[A-F0-9]{8}$/;
 const BOOK_LANGS = new Set(['fr', 'ar', 'en']);
 const BLOCKED_TEXT_RE = /\b(nude|naked|sex|porn|kill|murder|blood|weapon|gun|drug|alcohol|suicide|hate|slur|sexe|nu|nue|tuer|sang|arme|drogue|alcool)\b|إباحي|عاري|قتل|مخدرات|دم|سلاح|انتحار/i;
 
+// Explicit safety filters kept ON (never turn off for children's content).
+const GEMINI_SAFETY_SETTINGS = [
+  { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
+  { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
+  { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_LOW_AND_ABOVE' },
+  { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
+];
+
 function moderateParentText(...values) {
   for (const v of values) {
     if (typeof v !== 'string') continue;
@@ -77,11 +85,9 @@ function validateStory(obj, expectedLang) {
   return true;
 }
 
-async function callGeminiStory(env, spec) {
-  const model = env.STORY_MODEL || 'gemini-2.5-flash';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+function buildStoryPrompt(spec) {
   const langName = { fr: 'French', ar: 'Modern Standard Arabic (clear and child-friendly)', en: 'English' }[spec.lang];
-  const prompt = [
+  return [
     `Write a wholesome, gentle 8-page illustrated children's picture book in ${langName}.`,
     `Hero: ${spec.name}, age ${spec.age}, gender ${spec.gender}. Use strictly correct gender and age grammar in ${langName}.`,
     `Theme: ${spec.themeLabel}. Role: ${spec.roleLabel || 'young hero'}. Value: ${spec.valueLabel || 'confidence'}.`,
@@ -91,6 +97,72 @@ async function callGeminiStory(env, spec) {
     `{"title":"...","language":"${spec.lang}","character_bible":"...","pages":[{"page_number":1,"text":"1-2 short sentences","scene_prompt":"short cartoon scene description without any text in image","layout_hint":"art-top"}]}`,
     `Include exactly 8 pages numbered 1 to 8, alternating "art-top" and "art-bottom" layout_hint. Page 8 is a calm happy ending/bedtime.`,
   ].filter(Boolean).join('\n');
+}
+
+async function callGroqStory(env, spec) {
+  const model = env.GROQ_MODEL || 'llama-3.3-70b-versatile';
+  const url = 'https://api.groq.com/openai/v1/chat/completions';
+  const prompt = buildStoryPrompt(spec);
+  const payload = JSON.stringify({
+    model,
+    temperature: 0.7,
+    response_format: { type: 'json_object' },
+    messages: [
+      {
+        role: 'system',
+        content: 'You are a wholesome children\'s picture-book author. Output only a single valid JSON object matching the requested schema.',
+      },
+      { role: 'user', content: prompt },
+    ],
+  });
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), IMAGE_TIMEOUT_MS);
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${env.GROK_API_KEY}`,
+        },
+        body: payload,
+        signal: ac.signal,
+      });
+      clearTimeout(timer);
+      const json = await res.json().catch(() => ({}));
+      const rawText = json.choices?.[0]?.message?.content?.trim() || '';
+
+      if (res.ok && rawText) {
+        try {
+          const story = JSON.parse(rawText);
+          if (validateStory(story, spec.lang)) return { ok: true, story, provider: 'groq' };
+        } catch {
+          // Retry once on malformed JSON below.
+        }
+      }
+
+      if ((res.status === 429 || res.status >= 500 || res.ok) && attempt === 0) {
+        await new Promise((r) => setTimeout(r, 800));
+        continue;
+      }
+      console.error('groq_story_error', res.status, json.error?.type || 'invalid_schema');
+      return { ok: false, status: 502, error: 'invalid_story_output' };
+    } catch (err) {
+      clearTimeout(timer);
+      const isTimeout = err?.name === 'AbortError';
+      if (attempt === 0 && !isTimeout) continue;
+      console.error('groq_story_exception', isTimeout ? 'timeout' : 'network_error');
+      return { ok: false, status: 504, error: isTimeout ? 'timeout' : 'network_error' };
+    }
+  }
+  return { ok: false, status: 502, error: 'upstream_error' };
+}
+
+async function callGeminiStory(env, spec) {
+  const model = env.STORY_MODEL || 'gemini-2.5-flash';
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const prompt = buildStoryPrompt(spec);
 
   const payload = JSON.stringify({
     contents: [{ parts: [{ text: prompt }] }],
@@ -144,13 +216,7 @@ async function callGeminiStory(env, spec) {
   return { ok: false, status: 502, error: 'upstream_error' };
 }
 
-// Explicit safety filters kept ON (never turn off for children's content).
-const GEMINI_SAFETY_SETTINGS = [
-  { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
-  { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
-  { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_LOW_AND_ABOVE' },
-  { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
-];
+// Explicit safety filters are defined above callGeminiStory.
 
 const send = (status, body) =>
   new Response(JSON.stringify(body), {
@@ -375,9 +441,9 @@ export default {
           return send(200, { ok: true });
         }
 
-        // Admin-only story LLM generation (schema-validated 8-page JSON, moderated parent text)
+        // Admin-only story LLM generation (Groq primary, Gemini fallback; schema-validated 8-page JSON, moderated parent text)
         if (p === '/api/admin/story' && method === 'POST') {
-          if (!env.GEMINI_API_KEY) return send(500, { error: 'missing_api_key' });
+          if (!env.GROK_API_KEY && !env.GEMINI_API_KEY) return send(500, { error: 'missing_api_key' });
           const body = await req.json().catch(() => ({}));
           const lang = BOOK_LANGS.has(body.lang) ? body.lang : 'fr';
           const name = cleanStr(body.name, 30);
@@ -395,7 +461,16 @@ export default {
             return send(422, { error: 'moderation_blocked' });
           }
 
-          const result = await callGeminiStory(env, { lang, name, age, gender, themeLabel, roleLabel, valueLabel, notes });
+          const spec = { lang, name, age, gender, themeLabel, roleLabel, valueLabel, notes };
+          let result;
+          if (env.GROK_API_KEY) {
+            result = await callGroqStory(env, spec);
+            if (!result.ok && env.GEMINI_API_KEY) {
+              result = await callGeminiStory(env, spec);
+            }
+          } else {
+            result = await callGeminiStory(env, spec);
+          }
           if (!result.ok) return send(result.status, { error: result.error });
           return send(200, result.story);
         }
