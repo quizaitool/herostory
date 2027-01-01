@@ -14,6 +14,9 @@ const PRESETS:Record<string,Preset>={
  dino:{bg:'from-amber-800 via-orange-700 to-emerald-600',accent:'bg-lime-300',emoji:'🦕',stars:'🌋🌿✨'},
  space:{bg:'from-slate-950 via-indigo-900 to-purple-800',accent:'bg-amber-300',emoji:'🚀',stars:'🪐⭐🌙'},
  bedtime:{bg:'from-indigo-950 via-blue-900 to-violet-800',accent:'bg-amber-200',emoji:'🌙',stars:'⭐💤✨'},
+ eid:{bg:'from-emerald-800 via-green-700 to-amber-600',accent:'bg-amber-200',emoji:'🐑',stars:'🌙✨🎉'},
+ ramadan:{bg:'from-indigo-950 via-violet-900 to-amber-700',accent:'bg-amber-300',emoji:'🌙',stars:'🏮⭐🌙'},
+ alphabet:{bg:'from-sky-600 via-cyan-600 to-fuchsia-500',accent:'bg-yellow-300',emoji:'🔤',stars:'1️⃣2️⃣✨'},
  custom:{bg:'from-indigo-900 via-purple-700 to-pink-600',accent:'bg-amber-300',emoji:'✨',stars:'🌟💫✨'},
 };
 
@@ -46,6 +49,9 @@ export function getStoryPreviewTitle(o:Order):string{
   case 'bedtime':return `${name} وأحلام المساء`;
   case 'cartoon':return `${name} وعالم الألوان`;
   case 'jobs':return `${name} ومهنة المستقبل`;
+  case 'eid':return `${name} وفرحة عيد الأضحى`;
+  case 'ramadan':return `${name} وفانوس رمضان`;
+  case 'alphabet':return `${name} ورحلة الحروف والأرقام`;
   default:return `مغامرة ${name}`;
  }
 }
@@ -98,7 +104,7 @@ function buildSamplePages(o:Order){
  }));
 }
 
-export default function StoryPreviewCard({o}:{o:Order}){
+export default function StoryPreviewCard({o,compact=false}:{o:Order;compact?:boolean}){
  const [open,setOpen]=useState(false);
  const key=o.custom?'custom':o.theme||'space';
  const preset=PRESETS[key]||PRESETS.space;
@@ -161,13 +167,15 @@ export default function StoryPreviewCard({o}:{o:Order}){
     </figcaption>
    </figure>
 
-   <button
-    type="button"
-    className="btn alt w-full"
-    onClick={()=>setOpen(true)}
-   >
-    📖 معاينة الصفحات
-   </button>
+   {!compact&&(
+    <button
+     type="button"
+     className="btn alt w-full"
+     onClick={()=>setOpen(true)}
+    >
+     📖 معاينة الصفحات
+    </button>
+   )}
 
    {open&&(
     <div

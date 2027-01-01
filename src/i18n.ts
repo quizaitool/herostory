@@ -9,8 +9,9 @@ princess|👑|Princesses|الأميرات|Princesses
 football|⚽|Sports : foot au quartier|الرياضة: كرة الحي|Sports: street football
 cartoon|🎨|Dessins animés|الرسوم المتحركة|Cartoons
 dino|🦕|Dinosaures|الديناصورات|Dinosaurs
-space|🚀|Espace|الفضاء|Space
-bedtime|🌙|Histoire du soir|قصة قبل النوم|Bedtime`);
+eid|🐑|Aïd Al-Adha|عيد الأضحى|Eid Al-Adha
+ramadan|🌙|Ramadan|رمضان|Ramadan
+alphabet|🔤|Alphabet & Numéros|الحروف والأرقام|Alphabet & Numbers`);
 export const ROLES=make(`
 astronaut|🧑‍🚀|Astronaute|رواد الفضاء|Astronaut
 doctor|🩺|Médecine|الطب|Doctor

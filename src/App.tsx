@@ -6,8 +6,18 @@ import {SHOP} from './config';
 import Admin from './components/Admin';
 import WizardForm from './components/WizardForm';
 import BookReader from './components/BookReader';
-import SampleBook from './components/SampleBook';
 import StoryPreviewCard from './components/StoryPreviewCard';
+import FlipBookPreview from './components/FlipBookPreview';
+import {
+ TopTrustBar,
+ StickyHeader,
+ HeroSection,
+ HowItWorks,
+ LandingThemesGrid,
+ ReviewsAndTrust,
+ FaqSection,
+ CtaBannerAndFooter,
+} from './components/LandingSections';
 
 type Submitted={ref:string;amount:number;format:'digital'|'printed';waUrl:string};
 
@@ -53,6 +63,10 @@ function buildWhatsAppOrderMessage(o:Order,ref:string,amount:number,format:'digi
  return lines.join('\n');
 }
 
+function scrollToId(id:string){
+ document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
 export default function App(){
  const [o,setO]=useState<Order>(()=>({...emptyFromLang()}));
  const [story,setStory]=useState<Story|null>(null),[sheet,setSheet]=useState('');
@@ -96,6 +110,7 @@ export default function App(){
    if(waUrl){
     window.open(waUrl,'_blank','noopener,noreferrer');
    }
+   scrollToId('builder');
   }catch(e){
    setErrMsg(mapOrderError(e));
   }finally{
@@ -110,29 +125,92 @@ export default function App(){
   setO(emptyFromLang());
  };
 
+ const selectThemeFromLanding=(id:string)=>{
+  setO(v=>({...v,theme:id,custom:false}));
+  setSubmitted(null);
+  scrollToId('builder');
+ };
+
  if(location.hash==='#admin')return <Admin/>;
- return <main className="mx-auto max-w-md p-4">
-  <header className="no-print mb-4 text-3xl font-extrabold">📖 HeroStory</header>
-  {!story&&!submitted&&<SampleBook lang={o.lang}/>}
-  {story?(
-   <BookReader o={o} story={story} sheet={sheet} update={setStory} renameOrder={n=>setO(v=>({...v,name:n}))} close={()=>{localStorage.removeItem('orderRef');setStory(null)}}/>
-  ):submitted?(
-   <section dir="rtl" className="space-y-4 rounded-3xl border-2 border-indigo-950 bg-white p-5 text-center shadow-sm">
-    <div className="text-5xl">✅</div>
-    <h2 className="text-2xl font-extrabold">تم إرسال الطلب!</h2>
-    <StoryPreviewCard o={o}/>
-    <p>مرجع الطلب: <b dir="ltr" className="select-all text-xl">{submitted.ref}</b></p>
-    <p className="text-lg font-bold">{submitted.amount} DH · {submitted.format==='printed'?'كتاب مطبوع':'رقمي (PDF)'}</p>
-    <p className="text-sm opacity-80">بدون تسبيق. تم فتح واتساب بتفاصيل طلبك؛ إذا لم يفتح تلقائياً اضغط الزر أسفله.</p>
-    {submitted.waUrl&&<a className="btn flex items-center justify-center" target="_blank" rel="noopener noreferrer" href={submitted.waUrl}>💬 إرسال ملخص الطلب عبر واتساب</a>}
-    <button className="btn alt w-full" onClick={resetOrder}>{tr(UI.edit,o.lang)}</button>
-   </section>
-  ):(
-   <WizardForm o={o} set={p=>setO(v=>({...v,...p}))} submit={submit} busy={busy}/>
-  )}
-  {errMsg&&<p role="alert" dir="rtl" className="mt-2 rounded-2xl bg-red-100 p-3 text-sm font-semibold text-red-700">{errMsg}</p>}
-  {SHOP.whatsapp&&!submitted&&<a className="no-print btn alt mt-4 flex items-center justify-center" href={`https://wa.me/${SHOP.whatsapp}`} target="_blank" rel="noopener noreferrer">💬 {tr(UI.help,o.lang)}</a>}
- </main>;
+
+ if(story){
+  return (
+   <main className="mx-auto max-w-md p-4">
+    <header className="no-print mb-4 text-3xl font-extrabold">📖 HeroStory</header>
+    <BookReader o={o} story={story} sheet={sheet} update={setStory} renameOrder={n=>setO(v=>({...v,name:n}))} close={()=>{localStorage.removeItem('orderRef');setStory(null)}}/>
+   </main>
+  );
+ }
+
+ const rtl=o.lang==='ar';
+
+ return (
+  <div className="min-h-screen bg-white text-indigo-950">
+   <TopTrustBar lang={o.lang}/>
+   <StickyHeader lang={o.lang} setLang={lang=>setO(v=>({...v,lang}))} onOrder={()=>scrollToId('builder')}/>
+
+   <main>
+    <HeroSection o={o} onOrder={()=>scrollToId('builder')} onPreview={()=>scrollToId('preview')}/>
+    <HowItWorks lang={o.lang}/>
+    <LandingThemesGrid
+     lang={o.lang}
+     selectedTheme={o.theme}
+     isCustom={o.custom}
+     onSelectTheme={selectThemeFromLanding}
+    />
+    <FlipBookPreview lang={o.lang} onCta={()=>scrollToId('builder')}/>
+
+    {/* Integrated Order Builder & Live Preview */}
+    <section id="builder" dir={rtl?'rtl':'ltr'} className="scroll-mt-24 border-y border-pink-100 bg-[#fff8fb] py-14">
+     <div className="mx-auto max-w-6xl px-4">
+      <div className="mb-8 text-center">
+       <span className="inline-block rounded-full bg-pink-100 px-4 py-1 text-xs font-extrabold text-pink-700">
+        {tr(['Personnalisation · 149 DH','التخصيص · 149 درهم','Personalization · 149 DH'],o.lang)}
+       </span>
+       <h2 className="mt-3 text-3xl font-extrabold text-indigo-950 sm:text-4xl">
+        {tr(['Créez votre commande','أنشئ طلب كتاب طفلك','Build your order'],o.lang)}
+       </h2>
+       <p className="mt-2 text-sm text-indigo-900/75">
+        {tr(['Sans acompte : envoyez la demande puis confirmez sur WhatsApp.','بدون تسبيق: أرسل الطلب ثم أكّده عبر واتساب.','No deposit: submit your request and confirm on WhatsApp.'],o.lang)}
+       </p>
+      </div>
+
+      {submitted?(
+       <section dir="rtl" className="mx-auto max-w-lg space-y-4 rounded-3xl border-2 border-indigo-950 bg-white p-6 text-center shadow-lg">
+        <div className="text-5xl">✅</div>
+        <h3 className="text-2xl font-extrabold">تم إرسال الطلب!</h3>
+        <StoryPreviewCard o={o}/>
+        <p>مرجع الطلب: <b dir="ltr" className="select-all text-xl">{submitted.ref}</b></p>
+        <p className="text-lg font-bold">{submitted.amount} DH · {submitted.format==='printed'?'كتاب مطبوع':'رقمي (PDF)'}</p>
+        <p className="text-sm opacity-80">بدون تسبيق. تم فتح واتساب بتفاصيل طلبك؛ إذا لم يفتح تلقائياً اضغط الزر أسفله.</p>
+        {submitted.waUrl&&<a className="btn btn-pink flex items-center justify-center" target="_blank" rel="noopener noreferrer" href={submitted.waUrl}>💬 إرسال ملخص الطلب عبر واتساب</a>}
+        <button className="btn alt w-full" onClick={resetOrder}>{tr(UI.edit,o.lang)}</button>
+       </section>
+      ):(
+       <div className="grid items-start gap-6 lg:grid-cols-[1fr_320px]">
+        <div className="rounded-3xl border border-pink-100 bg-white p-4 shadow-lg sm:p-6">
+         <WizardForm o={o} set={p=>setO(v=>({...v,...p}))} submit={submit} busy={busy}/>
+         {errMsg&&<p role="alert" dir="rtl" className="mt-3 rounded-2xl bg-red-100 p-3 text-sm font-semibold text-red-700">{errMsg}</p>}
+        </div>
+        <aside className="hidden lg:sticky lg:top-24 lg:block">
+         <div className="rounded-3xl border border-pink-100 bg-white p-4 shadow-lg">
+          <p className="mb-3 text-center text-sm font-extrabold text-indigo-950">
+           {tr(['Aperçu en direct','معاينة مباشرة للغلاف','Live cover preview'],o.lang)}
+          </p>
+          <StoryPreviewCard o={o}/>
+         </div>
+        </aside>
+       </div>
+      )}
+     </div>
+    </section>
+
+    <ReviewsAndTrust lang={o.lang}/>
+    <FaqSection lang={o.lang}/>
+    <CtaBannerAndFooter lang={o.lang} onOrder={()=>scrollToId('builder')}/>
+   </main>
+  </div>
+ );
 }
 
 function emptyFromLang():Order{
