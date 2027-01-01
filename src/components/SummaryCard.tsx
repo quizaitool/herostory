@@ -1,11 +1,24 @@
-import {Order,Tri,tr,price} from '../storySchema';import {UI,themeLabel,roleLabel,valueLabel} from '../i18n';
+import {Order,Tri,tr,price} from '../storySchema';
+import {UI,themeLabel,roleLabel,valueLabel} from '../i18n';
+import StoryPreviewCard from './StoryPreviewCard';
+
 export default function SummaryCard({o,set,contactErr}:{o:Order;set:(p:Partial<Order>)=>void;contactErr:string}){
  const t=(x:Tri)=>tr(x,o.lang);
- const rows:[Tri,string][]=[[UI.name,o.name],[UI.age,o.age],[UI.gender,o.gender?t(UI[o.gender]):''],[UI.lang,{fr:'Français',ar:'العربية',en:'English'}[o.lang]],[UI.theme,themeLabel(o)],[UI.role,roleLabel(o)],[UI.value,valueLabel(o)],[UI.custom,o.custom?'+50 DH':''],[UI.notes,o.notes]];
+ const rows:[Tri,string][]=[
+  [UI.name,o.name],
+  [UI.age,o.age],
+  [UI.gender,o.gender?t(UI[o.gender]):''],
+  [UI.lang,{fr:'Français',ar:'العربية',en:'English'}[o.lang]],
+  [UI.theme,themeLabel(o)],
+  [UI.role,roleLabel(o)],
+  [UI.value,valueLabel(o)],
+  [UI.custom,o.custom?'+50 DH':''],
+  [UI.notes,o.notes],
+ ];
  const format=o.format||'digital';
- return <section className="space-y-3 rounded-3xl border-2 border-indigo-950 bg-white p-4">
+ return <section className="space-y-4 rounded-3xl border-2 border-indigo-950 bg-white p-4">
   <h2 className="text-xl font-extrabold">{t(UI.summary)}</h2>
-  {o.photo&&<img src={o.photo} alt="" className="my-2 h-20 w-20 rounded-2xl object-cover"/>}
+  <StoryPreviewCard o={o}/>
   <dl>{rows.map(([k,v])=><div key={k[0]} className="flex justify-between gap-3 border-b py-1"><dt>{t(k)}</dt><dd className="min-w-0 break-words font-semibold">{v||'—'}</dd></div>)}</dl>
   <div className="space-y-2 border-t pt-3">
    <div className="grid grid-cols-2 gap-2">
@@ -23,4 +36,5 @@ export default function SummaryCard({o,set,contactErr}:{o:Order;set:(p:Partial<O
   </div>
   <p className="mt-2 text-2xl font-extrabold">{t(UI.price)}: {price(o,format)} DH</p>
   <p className="text-xs opacity-75">{t(['Sans acompte : notre équipe confirme la demande sur WhatsApp avant création du livre.','بدون تسبيق: يؤكد فريقنا الطلب عبر واتساب قبل إنشاء الكتاب.','No deposit: our team confirms your request on WhatsApp before generating the book.'])}</p>
- </section>}
+ </section>;
+}
