@@ -1,0 +1,8 @@
+@import "tailwindcss";
+body{font-family:'Baloo Bhaijaan 2',system-ui,sans-serif;background:#eef4ff;color:#1e1b4b;overflow-x:hidden}
+.btn{min-height:52px;border-radius:16px;padding:0 20px;font-weight:800;background:#1e1b4b;color:#fff}
+.btn:disabled{opacity:.45}.alt{background:#fff;color:#1e1b4b;border:2px solid #1e1b4b}
+.field{width:100%;min-height:52px;border:2px solid #a5b4fc;border-radius:14px;padding:10px 14px;background:#fff;font-size:16px}
+.chip{min-height:48px;border:2px solid #c7d2fe;border-radius:14px;background:#fff;padding:6px 10px;font-weight:600}
+.on{background:#ffc53d;border-color:#1e1b4b}.bad{outline:3px solid #dc2626;outline-offset:3px;border-radius:14px}
+@media print{.no-print{display:none!important}.sheet{break-after:page;min-height:95vh}*{print-color-adjust:exact}}

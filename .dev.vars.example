@@ -1,0 +1,4 @@
+GEMINI_API_KEY=your-paid-tier-gemini-api-key
+GOOGLE_TTS_API_KEY=your-google-cloud-tts-api-key
+ADMIN_TOKEN=replace-with-a-long-random-password
+
